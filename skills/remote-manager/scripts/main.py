@@ -323,6 +323,18 @@ class SSHExecutor:
         
         try:
             file_size = os.path.getsize(local_path)
+            local_filename = os.path.basename(local_path)
+            
+            # 检查远程路径是否为目录，如果是则添加文件名
+            try:
+                import stat as stat_module
+                attr = sftp.stat(remote_path)
+                if stat_module.S_ISDIR(attr.st_mode):
+                    remote_path = remote_path.rstrip('/') + '/' + local_filename
+            except:
+                pass
+            
+            print(f"上传文件: {local_path} -> {remote_path} ({file_size} bytes)")
             
             def progress_callback(uploaded, total):
                 if tqdm and show_progress and file_size > 1024 * 1024:
@@ -337,9 +349,17 @@ class SSHExecutor:
             if tqdm and show_progress and file_size > 1024 * 1024:
                 pbar.close()
             
+            print(f"上传成功")
             return True
+        except paramiko.SSHException as e:
+            print(f"SSH错误: {e}")
+            import traceback
+            traceback.print_exc()
+            return False
         except Exception as e:
-            print(f"上传文件失败: {str(e)}")
+            print(f"上传文件失败: {type(e).__name__}: {str(e)}")
+            import traceback
+            traceback.print_exc()
             return False
         finally:
             sftp.close()
