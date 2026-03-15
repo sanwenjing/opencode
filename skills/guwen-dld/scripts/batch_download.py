@@ -77,20 +77,22 @@ def extract_content(html):
     return '\n'.join(lines)
 
 def parse_chapters(html, base_url):
-    chapters = set()
+    chapters = []
     base_url = base_url.rstrip('/')
     
     pattern1 = r'href="(/guwen/bookv_[^"]+\.aspx)"'
     for match in re.findall(pattern1, html):
         full_url = urljoin(base_url, match)
-        chapters.add(full_url)
+        if full_url not in chapters:
+            chapters.append(full_url)
     
     pattern2 = r'href="(/guwen/book_[^"]+\.aspx)"'
     for match in re.findall(pattern2, html):
         full_url = urljoin(base_url, match)
-        chapters.add(full_url)
+        if full_url not in chapters:
+            chapters.append(full_url)
     
-    return list(chapters)
+    return chapters
 
 def download_chapter(args):
     chapter_url, session = args
@@ -162,7 +164,8 @@ def download_one_book(url, output_dir, lock):
 
 def batch_download_parallel(max_workers=5, max_books=None):
     output_dir = os.getcwd()
-    guwen_dir = os.path.join(output_dir, "guwen_books")
+    root_dir = os.path.join(output_dir, "古文岛古籍")
+    guwen_dir = os.path.join(root_dir, "download")
     os.makedirs(guwen_dir, exist_ok=True)
     
     urls_file = os.path.join(guwen_dir, "all_urls.txt")
@@ -193,12 +196,20 @@ def batch_download_parallel(max_workers=5, max_books=None):
     
     print(f"\n下载完成! 成功: {success}, 失败: {failed}")
     print(f"文件保存位置: {guwen_dir}")
+    print(f"根目录: {root_dir}")
+    return root_dir
 
 if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description='并行批量下载古文岛古籍')
     parser.add_argument('--workers', type=int, default=5, help='线程数')
     parser.add_argument('--max', type=int, default=None, help='最大下载数量')
+    parser.add_argument('--classify', action='store_true', help='下载完成后自动分类')
     
     args = parser.parse_args()
-    batch_download_parallel(args.workers, args.max)
+    root_dir = batch_download_parallel(args.workers, args.max)
+    
+    if args.classify and root_dir:
+        from classify import classify_books
+        guwen_dir = os.path.join(root_dir, "download")
+        classify_books(guwen_dir, root_dir, quiet=True)
