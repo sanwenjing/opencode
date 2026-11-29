@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-29
+
+### Added
+- 新增非交互部署脚本 deploy.py（支持 --host/--host-name/--check/--json、长超时重试、优先musl二进制、与npm最新版比对）；新增 config/config.example.json；补充 remote-manager hosts.yaml 集成与 ai-2227 验证记录
 ## [1.1.0] - 2026-02-08
 
 ### Added

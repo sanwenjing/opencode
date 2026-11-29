@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-11-29
+
+### Fixed
+- 修复 skill_fixer.py 生成诊断报告时 KeyError: 'skill' 崩溃（系统/缓存类问题缺少 skill 字段），并为系统与缓存问题补充 skill 标识；修复 main() 被调用两次导致重复诊断的问题
 ## [1.1.1] - 2026-03-13
 
 ### Fixed

@@ -1,8 +1,8 @@
 ---
 name: alpine-opencode-deploy
-description: 在远程Alpine Linux服务器上自动部署和安装OpenCode AI编程助手，经过2026-02-08验证的最简部署流程
+description: 在远程Alpine Linux服务器上自动部署、升级和检查OpenCode AI编程助手，提供非交互CLI脚本，支持从remote-manager的hosts.yaml按主机名部署，经2026-11-29验证
 license: MIT License (见仓库根目录 LICENSE 文件)
-version: 1.1.0
+version: 1.2.0
 ---
 
 ## 我做什么
@@ -42,6 +42,46 @@ ln -sf /usr/local/lib/node_modules/opencode-ai/node_modules/opencode-linux-x64-m
 opencode --version
 ```
 
+### 推荐方式：非交互脚本 deploy.py（2026-11-29 验证成功）
+
+`scripts/deploy.py` 把上面这套流程固化为一条命令，无需交互输入，适合被其他技能或自动化流程调用。
+
+```bash
+# 直接指定主机
+python "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\deploy.py" --host 192.168.31.150 --port 2227 --password admin
+
+# 按名称从 remote-manager 的 hosts.yaml 读取主机（推荐，密码无需暴露）
+python "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\deploy.py" --host-name ai-2227
+
+# 仅检查现状（是否已安装、是否为最新版），不做任何修改
+python "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\deploy.py" --host-name ai-2227 --check
+
+# 安装指定版本
+python "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\deploy.py" --host-name ai-2227 --npm-tag 1.19.6
+```
+
+主要参数：
+
+| 参数 | 说明 |
+|------|------|
+| `--host` / `--port` / `--user` / `--password` | 直接指定 SSH 连接信息 |
+| `--private-key` | 使用私钥认证（与 `--password` 二选一） |
+| `--host-name` | 从 `hosts.yaml` 按名称读取主机（默认读取当前工作目录下的 hosts.yaml） |
+| `--hosts-file` | 指定 hosts.yaml 路径 |
+| `--npm-tag` | npm 版本标签或具体版本号，默认 `latest` |
+| `--skip-node-install` | 跳过 apk 安装 Node.js（已装好时使用） |
+| `--also-usr-bin` | 额外在 `/usr/bin/opencode` 建立软链接 |
+| `--check` | 只检查状态，不做修改 |
+| `--json` | 以 JSON 输出结果，便于程序解析 |
+| `--log-file` | 指定日志路径（默认输出到当前工作目录） |
+
+脚本行为要点：
+
+1. 超时与重试：默认单条命令超时 1800 秒、失败重试 3 次，避免 `apk` / `npm` 因网络抖动中断（`remote-manager` 的 30 秒超时不足以完成 npm 安装）。
+2. 二进制选择：优先选用 `opencode-linux-x64-musl/bin/opencode` 原生 musl 二进制，而不是 `bin/opencode.exe` 包装脚本。
+3. 版本校验：安装后与 `npm view opencode-ai version` 比对，确认是否为最新版。
+4. 幂等：可重复执行，已是最新版本时不会产生副作用，可用于日常升级。
+
 ### 安装版本
 
 | 组件 | 版本 |
@@ -66,6 +106,7 @@ opencode --version
 |------|--------|------|--------------|------|
 | 2026-02-08 | 192.168.31.150:2222 | Alpine 3.23 | 1.1.53 | ✅ 成功 |
 | 2026-02-08 | 192.168.31.150:2223 | Alpine 3.23 | 1.1.53 | ✅ 成功 |
+| 2026-11-29 | 192.168.31.150:2227 | Alpine 3.23.3 | 1.19.6 | ✅ 成功（deploy.py） |
 
 ## 何时使用我
 
@@ -82,9 +123,13 @@ opencode --version
 ```
 alpine-opencode-deploy/
 ├── SKILL.md              # 技能主配置文件
+├── CHANGELOG.md          # 版本变更日志
+├── config/               # 配置文件目录
+│   └── config.example.json # 默认主机、端口、npm 标签、超时与重试配置示例
 └── scripts/              # 脚本目录
-    ├── main.py          # 主执行脚本（位于 scripts/main.py）
-    └── requirements.txt # Python依赖文件（位于 scripts/requirements.txt）
+    ├── deploy.py         # 非交互部署脚本（推荐，支持命令行参数与 hosts.yaml）
+    ├── main.py           # 交互式部署脚本
+    └── requirements.txt  # Python依赖文件
 ```
 
 > 注意：以上目录结构中使用斜杠(/)是为了文档显示清晰，实际文件路径会根据操作系统自动使用正确的分隔符（Windows使用反斜杠\，Unix/Linux/macOS使用斜杠/）
@@ -95,8 +140,9 @@ alpine-opencode-deploy/
 
 | 脚本名称 | 脚本路径 | 功能描述 | 调用方式 |
 |---------|---------|---------|---------|
-| main.py | scripts/main.py | 在远程Alpine服务器上部署OpenCode | `python scripts/main.py` |
-| requirements.txt | scripts/requirements.txt | Python依赖列表 | `pip install -r scripts/requirements.txt` |
+| deploy.py | scripts/deploy.py | 非交互部署/升级/检查 OpenCode，支持 hosts.yaml 与 JSON 输出 | `python "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\deploy.py" --host-name ai-2227` |
+| main.py | scripts/main.py | 交互式部署 OpenCode（逐项输入主机信息） | `python "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\main.py"` |
+| requirements.txt | scripts/requirements.txt | Python依赖列表 | `pip install -r "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\requirements.txt"` |
 
 ### 使用方法
 
@@ -112,8 +158,16 @@ pip install -r scripts\requirements.txt
 
 #### 2. 运行部署脚本
 
+推荐使用非交互脚本 `deploy.py`（参数见上文「推荐方式：非交互脚本」）：
+
 ```bash
-python scripts/main.py
+python "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\deploy.py" --host-name ai-2227
+```
+
+如需交互式逐项输入，使用 `main.py`：
+
+```bash
+python "C:\Users\Administrator\.config\opencode\skills\alpine-opencode-deploy\scripts\main.py"
 ```
 
 脚本会提示您输入：
@@ -143,7 +197,8 @@ opencode --help
 
 | 文件名 | 说明 |
 |--------|------|
-| opencode_deployment.log | 完整的部署日志 |
+| opencode_deploy_<主机>_<端口>.log | deploy.py 生成的部署日志（推荐方式） |
+| opencode_deployment.log | main.py 生成的部署日志 |
 
 ### 部署日志示例
 
