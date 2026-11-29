@@ -1,0 +1,9 @@
+{
+  "default_host": "192.168.31.150",
+  "default_port": 2227,
+  "default_user": "root",
+  "npm_package": "opencode-ai",
+  "npm_tag": "latest",
+  "timeout": 1800,
+  "retry": 3
+}

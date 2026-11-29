@@ -151,6 +151,7 @@ class SkillFixer:
         if not os.path.exists(self.skills_dir):
             issues.append({
                 'type': 'missing_skills_directory',
+                'skill': 'system',
                 'severity': 'critical',
                 'message': f'技能目录不存在: {self.skills_dir}',
                 'fix_type': 'create_skills_directory'
@@ -171,6 +172,7 @@ class SkillFixer:
         if cache_dirs:
             issues.append({
                 'type': 'cache_exists',
+                'skill': 'cache',
                 'severity': 'low',
                 'message': f'发现 {len(cache_dirs)} 个 Python 缓存目录',
                 'fix_type': 'clear_cache',
@@ -377,7 +379,7 @@ license: MIT License (见仓库根目录 LICENSE 文件)
             if issues:
                 report.append(f"## {severity.upper()} 级别问题 ({len(issues)} 个)")
                 for issue in issues:
-                    report.append(f"- **{issue['skill']}**: {issue['message']}")
+                    report.append(f"- **{issue.get('skill') or issue.get('type', 'system')}**: {issue.get('message', '')}")
                 report.append("")
         
         if self.fixes_applied:
@@ -438,4 +440,5 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main() if main() > 0 else 0)
+    issue_count = main()
+    sys.exit(0 if issue_count == 0 else 1)
